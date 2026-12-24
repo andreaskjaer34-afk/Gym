@@ -402,6 +402,8 @@
                             <button onclick="toggleApiKeyVisibility()" id="toggle-api-vis" class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[12px] font-semibold" style="color: var(--ios-blue)">Vis</button>
                         </div>
                         <button onclick="saveApiKey()" class="pressable w-full py-2.5 rounded-xl text-[14px] font-semibold text-white" style="background-color: var(--ios-blue)">Gem API-nøgle</button>
+                        <button id="test-api-btn" onclick="testApiKey()" class="pressable w-full py-2.5 rounded-xl text-[14px] font-semibold" style="background-color: var(--bg-input); color: var(--text-primary)">Test API-nøgle</button>
+                        <div id="api-test-result" class="hidden p-3 rounded-xl text-[12px] leading-relaxed break-words"></div>
                     </div>
                 </div>
 
@@ -1204,6 +1206,82 @@
         }
 
         // ==================== AI TRÆNINGSPLANLÆGGER ====================
+        // Fælles hjælpefunktion til Gemini API med header-auth, 404-fallback og præcis fejlvisning
+        async function callGeminiAPI(parts, options = {}) {
+            const rawKey = (options.apiKey !== undefined ? options.apiKey : state.apiKey) || '';
+            const apiKey = rawKey.trim();
+            if (!apiKey) {
+                throw new Error('NO_KEY');
+            }
+
+            const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+            const payload = {
+                contents: [{ role: 'user', parts }]
+            };
+            if (options.systemInstruction) {
+                payload.systemInstruction = { parts: [{ text: options.systemInstruction }] };
+            }
+            if (options.generationConfig) {
+                payload.generationConfig = options.generationConfig;
+            }
+
+            let lastError = null;
+
+            for (let i = 0; i < models.length; i++) {
+                const model = models[i];
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+                let response;
+                try {
+                    response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': apiKey
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                } catch (netErr) {
+                    throw new Error(`Netværksfejl: ${netErr.message || 'Kunne ikke kontakte Google API'}`);
+                }
+
+                if (response.status === 404 && i < models.length - 1) {
+                    // Prøv automatisk fallback til gemini-2.0-flash hvis 2.5-flash returnerer 404
+                    continue;
+                }
+
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (e) {}
+
+                if (!response.ok) {
+                    const gErr = data?.error;
+                    const statusLabel = gErr?.status ? ` (${gErr.status})` : '';
+                    const msg = gErr?.message || response.statusText || 'Ukendt fejl fra Google';
+                    lastError = new Error(`Fejl ${response.status}${statusLabel}: ${msg}`);
+                    throw lastError;
+                }
+
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) {
+                    throw new Error('Tomt svar fra Gemini API (ingen tekst returneret).');
+                }
+                return { text, model };
+            }
+
+            throw lastError || new Error('Ukendt fejl ved kald til Gemini API.');
+        }
+
+        function formatApiErrorHtml(err, apiKeyVal) {
+            const key = (apiKeyVal !== undefined ? apiKeyVal : state.apiKey || '').trim();
+            const aqTip = key.startsWith('AQ.')
+                ? `<div class="mt-2 pt-2 border-t text-[12px]" style="border-color: rgba(255,159,10,0.3)"><strong>Tip:</strong> Din nøgle starter med <code>AQ.</code>. Hvis Google afviser den, så prøv at oprette en klassisk <code>AIza...</code>-nøgle i Google AI Studio.</div>`
+                : '';
+            const safeMsg = String(err.message || err).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return `<div class="break-words">${safeMsg}</div>${aqTip}`;
+        }
+
         function openAIPlannerModal() {
             pendingAIPlan = null;
             document.getElementById('ai-planner-input').value = '';
@@ -1227,7 +1305,7 @@
             errBox.classList.add('hidden');
             prevBox.classList.add('hidden');
 
-            if (!state.apiKey) {
+            if (!state.apiKey || !state.apiKey.trim()) {
                 errBox.innerHTML = `<div>Du mangler at indsætte din gratis Gemini API-nøgle for at bruge AI Planlæggeren.</div>
                     <button onclick="jumpToApiSettings()" class="pressable px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Gå til API-indstillinger →</button>`;
                 errBox.classList.remove('hidden');
@@ -1243,7 +1321,6 @@
             btn.textContent = 'Genererer forslag...';
 
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
                 const systemPrompt = `Du er en dansk styrketræningscoach. Du får brugerens nuværende 7-dages træningsplan som JSON og et ønske om ændring.
 Returnér UDELUKKENDE gyldigt JSON med strukturen:
 {
@@ -1252,40 +1329,25 @@ Returnér UDELUKKENDE gyldigt JSON med strukturen:
 }
 Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et unikt id (fx "d1_incline_db"), samt felterne: id, name, muscle, sets (tal), repRange, maxRep (tal), rir, rest (sekunder), baseText, baseW (tal), baseR (tal), step (tal), note. Bevar isBenchHeavy og isBenchPause på bænkpres-øvelserne.`;
 
-                const payload = {
-                    contents: [{
-                        role: 'user',
-                        parts: [{ text: `Nuværende plan:\n${JSON.stringify(state.program)}\n\nBrugerens ønske: ${promptTxt}` }]
-                    }],
-                    systemInstruction: { parts: [{ text: systemPrompt }] },
-                    generationConfig: { responseMimeType: 'application/json' }
-                };
-
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) throw new Error(response.status === 400 || response.status === 403 ? 'BAD_KEY' : 'API_ERR');
-
-                const result = await response.json();
-                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!text) throw new Error('EMPTY');
+                const { text } = await callGeminiAPI(
+                    [{ text: `Nuværende plan:\n${JSON.stringify(state.program)}\n\nBrugerens ønske: ${promptTxt}` }],
+                    {
+                        systemInstruction: systemPrompt,
+                        generationConfig: { responseMimeType: 'application/json' }
+                    }
+                );
 
                 const parsed = JSON.parse(text);
-                if (!Array.isArray(parsed.days) || parsed.days.length !== 7) throw new Error('BAD_FORMAT');
+                if (!Array.isArray(parsed.days) || parsed.days.length !== 7) {
+                    throw new Error('Ugyldigt planformat returneret fra AI.');
+                }
 
                 pendingAIPlan = parsed.days;
                 document.getElementById('ai-planner-summary').textContent = parsed.summary || 'Træningsplanen er opdateret efter dit ønske.';
                 prevBox.classList.remove('hidden');
             } catch (err) {
-                if (err.message === 'BAD_KEY') {
-                    errBox.innerHTML = `<div>Din Gemini API-nøgle blev afvist. Tjek nøglen under Oversigt.</div>
-                        <button onclick="jumpToApiSettings()" class="pressable px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Tjek API-nøgle →</button>`;
-                } else {
-                    errBox.textContent = 'Kunne ikke generere forslag lige nu. Prøv igen om et øjeblik.';
-                }
+                errBox.innerHTML = `${formatApiErrorHtml(err)}
+                    <button onclick="jumpToApiSettings()" class="pressable mt-2 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Tjek API-nøgle under Oversigt →</button>`;
                 errBox.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
@@ -1767,7 +1829,7 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
             const btn = document.getElementById('ai-analyze-btn');
 
             errBox.classList.add('hidden');
-            if (!state.apiKey) {
+            if (!state.apiKey || !state.apiKey.trim()) {
                 errBox.innerHTML = `<div>Indsæt din gratis Gemini API-nøgle for at bruge AI-madscanneren.</div>
                     <button onclick="jumpToApiSettings()" class="pressable px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Gå til API-indstillinger →</button>`;
                 errBox.classList.remove('hidden');
@@ -1783,7 +1845,6 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
             btn.textContent = 'Analyserer mad...';
 
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
                 const parts = [{
                     text: `Du er en præcis dansk ernæringsekspert. Analysér måltidet ud fra billedet og/eller beskrivelsen: "${desc || 'Se billedet'}". Returnér kun JSON med felterne: name (kort dansk navn), kcal (tal), protein (tal), carbs (tal), fat (tal).`
                 }];
@@ -1791,8 +1852,7 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                     parts.push({ inlineData: { mimeType: 'image/jpeg', data: selectedFoodImageBase64 } });
                 }
 
-                const payload = {
-                    contents: [{ role: 'user', parts }],
+                const { text } = await callGeminiAPI(parts, {
                     generationConfig: {
                         responseMimeType: 'application/json',
                         responseSchema: {
@@ -1807,19 +1867,8 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                             required: ['name', 'kcal', 'protein', 'carbs', 'fat']
                         }
                     }
-                };
-
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
                 });
 
-                if (!response.ok) throw new Error(response.status === 400 || response.status === 403 ? 'BAD_KEY' : 'API_ERR');
-
-                const result = await response.json();
-                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!text) throw new Error('EMPTY');
                 const data = JSON.parse(text);
 
                 document.getElementById('res-name').value = data.name || 'Måltid';
@@ -1829,12 +1878,8 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                 document.getElementById('res-f').value = Math.round(data.fat || 0);
                 resBox.classList.remove('hidden');
             } catch (err) {
-                if (err.message === 'BAD_KEY') {
-                    errBox.innerHTML = `<div>Din Gemini API-nøgle blev afvist. Tjek den under Oversigt.</div>
-                        <button onclick="jumpToApiSettings()" class="pressable px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Tjek API-nøgle →</button>`;
-                } else {
-                    errBox.textContent = 'Måltidet kunne ikke analyseres lige nu. Prøv igen eller tilføj manuelt.';
-                }
+                errBox.innerHTML = `${formatApiErrorHtml(err)}
+                    <button onclick="jumpToApiSettings()" class="pressable mt-2 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white" style="background-color: var(--ios-blue)">Tjek API-nøgle under Oversigt →</button>`;
                 errBox.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
@@ -1912,7 +1957,48 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
             state.apiKey = document.getElementById('set-api-key').value.trim();
             saveState();
             renderOverview();
+            const resBox = document.getElementById('api-test-result');
+            if (resBox) resBox.classList.add('hidden');
             showToast(state.apiKey ? 'API-nøgle gemt ✓' : 'API-nøgle fjernet');
+        }
+
+        async function testApiKey() {
+            const inputKey = document.getElementById('set-api-key').value.trim();
+            const resBox = document.getElementById('api-test-result');
+            const btn = document.getElementById('test-api-btn');
+
+            if (!inputKey) {
+                resBox.style.backgroundColor = 'var(--ios-orange-tint)';
+                resBox.style.color = 'var(--ios-orange)';
+                resBox.textContent = 'Indsæt en API-nøgle i feltet ovenfor først.';
+                resBox.classList.remove('hidden');
+                return;
+            }
+
+            // Gem automatisk den trimmede nøgle ved test
+            state.apiKey = inputKey;
+            saveState();
+            renderOverview();
+
+            btn.disabled = true;
+            btn.textContent = 'Tester forbindelse...';
+            resBox.classList.add('hidden');
+
+            try {
+                const { model } = await callGeminiAPI([{ text: 'Svar kun med ordet: OK' }], { apiKey: inputKey });
+                resBox.style.backgroundColor = 'var(--ios-green-tint)';
+                resBox.style.color = 'var(--ios-green)';
+                resBox.innerHTML = `<strong>Forbindelse OK! ✓</strong><br>Din API-nøgle virker med <code>${model}</code>. Både AI-madscanneren og AI Træningsplanlæggeren er klar.`;
+                resBox.classList.remove('hidden');
+            } catch (err) {
+                resBox.style.backgroundColor = 'var(--ios-orange-tint)';
+                resBox.style.color = 'var(--ios-orange)';
+                resBox.innerHTML = `<strong>Forbindelse fejlede</strong><br>${formatApiErrorHtml(err, inputKey)}`;
+                resBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Test API-nøgle';
+            }
         }
 
         function saveMacroGoals() {
