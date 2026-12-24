@@ -333,7 +333,7 @@
                         <div>
                             <div class="text-[12px] font-medium mb-1" style="color: var(--text-secondary)">Kulhydrat</div>
                             <div class="text-[15px] font-bold tabular-nums mb-1.5">
-                                <span id="macro-c">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-c">450</span>g</span>
+                                <span id="macro-c">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-c">447</span>g</span>
                             </div>
                             <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-input)">
                                 <div id="bar-c" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--ios-blue)"></div>
@@ -342,7 +342,7 @@
                         <div>
                             <div class="text-[12px] font-medium mb-1" style="color: var(--text-secondary)">Fedt</div>
                             <div class="text-[15px] font-bold tabular-nums mb-1.5">
-                                <span id="macro-f">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-f">85</span>g</span>
+                                <span id="macro-f">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-f">90</span>g</span>
                             </div>
                             <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-input)">
                                 <div id="bar-f" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--ios-orange)"></div>
@@ -351,7 +351,7 @@
                         <div>
                             <div class="text-[12px] font-medium mb-1" style="color: var(--text-secondary)">Protein</div>
                             <div class="text-[15px] font-bold tabular-nums mb-1.5">
-                                <span id="macro-p">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-p">170</span>g</span>
+                                <span id="macro-p">0</span><span class="text-[11px] font-normal" style="color: var(--text-secondary)"> / <span id="goal-p">163</span>g</span>
                             </div>
                             <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-input)">
                                 <div id="bar-p" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--ios-green)"></div>
@@ -418,29 +418,50 @@
 
                 <!-- Daglige kostmål -->
                 <div>
-                    <div class="px-1 mb-1.5">
-                        <span class="text-[12px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary)">Daglige kostmål (Lean Bulk)</span>
+                    <div class="flex items-center justify-between px-1 mb-1.5">
+                        <span class="text-[12px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary)">Daglige kostmål</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md" style="background-color: var(--ios-green-tint); color: var(--ios-green)">100% auto</span>
                     </div>
-                    <div class="ios-card p-4 space-y-3">
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <label class="block text-[11px] font-medium mb-1" style="color: var(--text-secondary)">Kalorier (kcal)</label>
-                                <input id="set-goal-cal" type="number" inputmode="numeric" class="ios-input w-full h-9 px-3 text-[14px] font-semibold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-medium mb-1" style="color: var(--text-secondary)">Protein (g)</label>
-                                <input id="set-goal-p" type="number" inputmode="numeric" class="ios-input w-full h-9 px-3 text-[14px] font-semibold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-medium mb-1" style="color: var(--text-secondary)">Kulhydrat (g)</label>
-                                <input id="set-goal-c" type="number" inputmode="numeric" class="ios-input w-full h-9 px-3 text-[14px] font-semibold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-medium mb-1" style="color: var(--text-secondary)">Fedt (g)</label>
-                                <input id="set-goal-f" type="number" inputmode="numeric" class="ios-input w-full h-9 px-3 text-[14px] font-semibold">
-                            </div>
+                    <div class="ios-card p-4 space-y-4">
+                        <div>
+                            <label class="block text-[11px] font-medium mb-1" style="color: var(--text-secondary)">Kalorier (kcal)</label>
+                            <input id="set-goal-cal" type="number" step="50" inputmode="numeric"
+                                oninput="updateMacroGoals('cal', this.value)"
+                                class="ios-input w-full h-10 px-3 text-[16px] font-bold">
                         </div>
-                        <button onclick="saveMacroGoals()" class="pressable w-full py-2.5 rounded-xl text-[14px] font-semibold text-white" style="background-color: var(--ios-blue)">Gem kostmål</button>
+
+                        <!-- Protein -->
+                        <div>
+                            <div class="flex justify-between text-[13px] font-semibold mb-1 tabular-nums">
+                                <span style="color: var(--ios-green)">Protein</span>
+                                <span><span id="lbl-goal-p-pct">20</span>% · <span id="lbl-goal-p-g">163</span> g</span>
+                            </div>
+                            <input id="slider-goal-p" type="range" min="0" max="100"
+                                oninput="updateMacroGoals('pPct', this.value)"
+                                class="w-full" style="accent-color: var(--ios-green)">
+                        </div>
+
+                        <!-- Kulhydrat -->
+                        <div>
+                            <div class="flex justify-between text-[13px] font-semibold mb-1 tabular-nums">
+                                <span style="color: var(--ios-blue)">Kulhydrat</span>
+                                <span><span id="lbl-goal-c-pct">55</span>% · <span id="lbl-goal-c-g">447</span> g</span>
+                            </div>
+                            <input id="slider-goal-c" type="range" min="0" max="100"
+                                oninput="updateMacroGoals('cPct', this.value)"
+                                class="w-full" style="accent-color: var(--ios-blue)">
+                        </div>
+
+                        <!-- Fedt -->
+                        <div>
+                            <div class="flex justify-between text-[13px] font-semibold mb-1 tabular-nums">
+                                <span style="color: var(--ios-orange)">Fedt</span>
+                                <span><span id="lbl-goal-f-pct">25</span>% · <span id="lbl-goal-f-g">90</span> g</span>
+                            </div>
+                            <input id="slider-goal-f" type="range" min="0" max="100"
+                                oninput="updateMacroGoals('fPct', this.value)"
+                                class="w-full" style="accent-color: var(--ios-orange)">
+                        </div>
                     </div>
                 </div>
 
@@ -892,7 +913,7 @@
                 program: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)),
                 blocks: { 1: { startHeavy: 107.5, logs: {}, restChecks: {} } },
                 nutriDate: getTodayStr(),
-                macroGoals: { cal: 3250, p: 170, c: 450, f: 85 },
+                macroGoals: { cal: 3250, p: 163, c: 447, f: 90, pPct: 20, cPct: 55, fPct: 25 },
                 foodLogs: {}
             };
         }
@@ -916,6 +937,9 @@
                     }
                     if (!state.blocks || !state.blocks[1]) state.blocks = defaultState().blocks;
                     if (!state.blocks[state.block]) state.block = 1;
+                    if (state.macroGoals.pPct === undefined) {
+                        state.macroGoals = { ...state.macroGoals, pPct: 20, cPct: 55, fPct: 25 };
+                    }
                 }
             } catch (e) {}
             applyTheme();
@@ -1206,7 +1230,6 @@
         }
 
         // ==================== AI TRÆNINGSPLANLÆGGER ====================
-        // Fælles hjælpefunktion til Gemini API med header-auth, 404-fallback og præcis fejlvisning
         async function callGeminiAPI(parts, options = {}) {
             const rawKey = (options.apiKey !== undefined ? options.apiKey : state.apiKey) || '';
             const apiKey = rawKey.trim();
@@ -1214,7 +1237,7 @@
                 throw new Error('NO_KEY');
             }
 
-            const models = ['gemini-3.5-flash-lite']
+            const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'];
             const payload = {
                 contents: [{ role: 'user', parts }]
             };
@@ -1245,10 +1268,10 @@
                     throw new Error(`Netværksfejl: ${netErr.message || 'Kunne ikke kontakte Google API'}`);
                 }
 
-                if ((response.status === 404 || response.status === 503 || response.status === 429) && i < models.length - 1) {
-    await new Promise(r => setTimeout(r, 2000));
-    continue;
-}
+                if ((response.status === 404 || response.status === 503) && i < models.length - 1) {
+                    continue;
+                }
+
                 let data = null;
                 try {
                     data = await response.json();
@@ -1939,10 +1962,54 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                 </div>
             `).join('');
 
-            document.getElementById('set-goal-cal').value = state.macroGoals.cal;
-            document.getElementById('set-goal-p').value = state.macroGoals.p;
-            document.getElementById('set-goal-c').value = state.macroGoals.c;
-            document.getElementById('set-goal-f').value = state.macroGoals.f;
+            syncMacroGoalUI();
+        }
+
+        function syncMacroGoalUI() {
+            const g = state.macroGoals;
+            document.getElementById('set-goal-cal').value = g.cal;
+            document.getElementById('slider-goal-p').value = g.pPct;
+            document.getElementById('slider-goal-c').value = g.cPct;
+            document.getElementById('slider-goal-f').value = g.fPct;
+
+            document.getElementById('lbl-goal-p-pct').textContent = g.pPct;
+            document.getElementById('lbl-goal-c-pct').textContent = g.cPct;
+            document.getElementById('lbl-goal-f-pct').textContent = g.fPct;
+
+            document.getElementById('lbl-goal-p-g').textContent = g.p;
+            document.getElementById('lbl-goal-c-g').textContent = g.c;
+            document.getElementById('lbl-goal-f-g').textContent = g.f;
+        }
+
+        function updateMacroGoals(changedField, rawValue) {
+            const g = state.macroGoals;
+            const val = Math.max(0, Number(rawValue) || 0);
+
+            if (changedField === 'cal') {
+                g.cal = val;
+            } else {
+                const clamped = Math.min(100, Math.round(val));
+                const others = ['pPct', 'cPct', 'fPct'].filter(k => k !== changedField);
+                const remaining = 100 - clamped;
+                const otherSum = g[others[0]] + g[others[1]];
+
+                g[changedField] = clamped;
+
+                if (otherSum === 0) {
+                    g[others[0]] = Math.round(remaining / 2);
+                    g[others[1]] = remaining - g[others[0]];
+                } else {
+                    g[others[0]] = Math.round((g[others[0]] / otherSum) * remaining);
+                    g[others[1]] = remaining - g[others[0]];
+                }
+            }
+
+            g.p = Math.round((g.cal * (g.pPct / 100)) / 4);
+            g.c = Math.round((g.cal * (g.cPct / 100)) / 4);
+            g.f = Math.round((g.cal * (g.fPct / 100)) / 9);
+
+            syncMacroGoalUI();
+            saveState();
         }
 
         function toggleApiKeyVisibility() {
@@ -1974,7 +2041,6 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                 return;
             }
 
-            // Gem automatisk den trimmede nøgle ved test
             state.apiKey = inputKey;
             saveState();
             renderOverview();
@@ -1998,16 +2064,6 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
                 btn.disabled = false;
                 btn.textContent = 'Test API-nøgle';
             }
-        }
-
-        function saveMacroGoals() {
-            state.macroGoals = {
-                cal: Number(document.getElementById('set-goal-cal').value) || 3250,
-                p: Number(document.getElementById('set-goal-p').value) || 170,
-                c: Number(document.getElementById('set-goal-c').value) || 450,
-                f: Number(document.getElementById('set-goal-f').value) || 85
-            };
-            saveState(); showToast('Kostmål gemt');
         }
 
         // ==================== PAUSETIMER ====================
