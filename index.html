@@ -1245,11 +1245,10 @@
                     throw new Error(`Netværksfejl: ${netErr.message || 'Kunne ikke kontakte Google API'}`);
                 }
 
-                if (response.status === 404 && i < models.length - 1) {
-                    // Prøv automatisk fallback til gemini-2.0-flash hvis 2.5-flash returnerer 404
-                    continue;
-                }
-
+                if ((response.status === 404 || response.status === 503 || response.status === 429) && i < models.length - 1) {
+    await new Promise(r => setTimeout(r, 2000));
+    continue;
+}
                 let data = null;
                 try {
                     data = await response.json();
