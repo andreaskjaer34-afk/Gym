@@ -1694,28 +1694,49 @@ Bevar altid eksisterende id'er på uændrede øvelser, og giv nye øvelser et un
             document.getElementById('barcode-modal').classList.add('hidden');
         }
 
-        function startBarcodeCamera() {
-            if (typeof Html5Qrcode === 'undefined') {
-                document.getElementById('barcode-status').textContent = 'Kamera-bibliotek ikke indlæst – brug manuel indtastning nedenfor.';
-                return;
-            }
-            stopBarcodeCamera().then(() => {
-                html5QrCode = new Html5Qrcode('barcode-reader');
-                html5QrCode.start(
-                    { facingMode: 'environment' },
-                    { fps: 10, qrbox: { width: 250, height: 120 } },
-                    (decodedText) => {
-                        stopBarcodeCamera();
-                        lookupBarcode(decodedText);
-                    },
-                    () => {}
-                ).then(() => {
-                    document.getElementById('barcode-status').textContent = 'Peg kameraet mod stregkoden på pakken';
-                }).catch(() => {
-                    document.getElementById('barcode-status').textContent = 'Kunne ikke åbne kamera – indtast stregkoden manuelt nedenfor.';
-                });
-            });
-        }
+    function startBarcodeCamera() {
+    if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('barcode-status').textContent = 'Kamera-bibliotek ikke indlæst – brug manuel indtastning nedenfor.';
+        return;
+    }
+    stopBarcodeCamera().then(() => {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E
+        ] : undefined;
+
+        html5QrCode = new Html5Qrcode('barcode-reader', {
+            formatsToSupport: formats,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+            verbose: false
+        });
+
+        html5QrCode.start(
+            { facingMode: 'environment' },
+            {
+                fps: 15,
+                qrbox: (w, h) => ({ width: Math.min(300, Math.floor(w * 0.85)), height: Math.min(130, Math.floor(h * 0.45)) }),
+                videoConstraints: {
+                    facingMode: 'environment',
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    focusMode: 'continuous'
+                }
+            },
+            (decodedText) => {
+                stopBarcodeCamera();
+                lookupBarcode(decodedText);
+            },
+            () => {}
+        ).then(() => {
+            document.getElementById('barcode-status').textContent = 'Hold stregkoden vandret 15–20 cm fra kameraet';
+        }).catch(() => {
+            document.getElementById('barcode-status').textContent = 'Kunne ikke åbne kamera – indtast stregkoden manuelt nedenfor.';
+        });
+    });
+}
 
         async function lookupBarcode(code) {
             const errEl = document.getElementById('barcode-error');
